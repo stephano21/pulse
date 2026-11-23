@@ -152,6 +152,135 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.ToTable("user_tokens", "identity");
                 });
 
+            modelBuilder.Entity("Pulse.Domain.Caja", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("DeletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("MontoAperturaSugerido")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "UpdatedAt");
+
+                    b.ToTable("cajas", "pulse");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.CajaSesion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AbiertaAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("AbiertaPorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CajaId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("CerradaAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CerradaPorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("Diferencia")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("MontoApertura")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("MontoContado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal?>("MontoEsperado")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("NotaCierre")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CajaId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_caja_sesiones_CajaId_abierta")
+                        .HasFilter("\"CerradaAt\" IS NULL");
+
+                    b.HasIndex("CajaId", "AbiertaAt");
+
+                    b.HasIndex("TenantId", "UpdatedAt");
+
+                    b.ToTable("caja_sesiones", "pulse");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.CajaSesionLocalMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CajaSesionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LocalId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
+
+                    b.HasIndex("TenantId", "LocalId")
+                        .IsUnique();
+
+                    b.ToTable("caja_sesion_local_mappings", "pulse");
+                });
+
             modelBuilder.Entity("Pulse.Domain.Cliente", b =>
                 {
                     b.Property<Guid>("Id")
@@ -224,6 +353,9 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CajaSesionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("ClienteId")
                         .HasColumnType("uuid");
 
@@ -233,6 +365,11 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("Fecha")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("MetodoPago")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<decimal>("Monto")
                         .HasPrecision(18, 4)
                         .HasColumnType("numeric(18,4)");
@@ -241,6 +378,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
 
                     b.HasIndex("ClienteId");
 
@@ -382,10 +521,85 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.ToTable("idempotency_records", "pulse");
                 });
 
+            modelBuilder.Entity("Pulse.Domain.MovimientoCaja", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CajaSesionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Concepto")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("character varying(512)");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset>("Fecha")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Monto")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<Guid?>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("movimientos_caja", "pulse");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.MovimientoCajaLocalMapping", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long>("LocalId")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("MovimientoId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MovimientoId");
+
+                    b.HasIndex("TenantId", "LocalId")
+                        .IsUnique();
+
+                    b.ToTable("movimiento_caja_local_mappings", "pulse");
+                });
+
             modelBuilder.Entity("Pulse.Domain.PagoProveedor", b =>
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CajaSesionId")
                         .HasColumnType("uuid");
 
                     b.Property<Guid?>("ComprobanteFileId")
@@ -417,6 +631,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
 
                     b.HasIndex("ProveedorId");
 
@@ -813,6 +1029,9 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("CajaSesionId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("ClienteId")
                         .HasColumnType("uuid");
 
@@ -849,6 +1068,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CajaSesionId");
 
                     b.HasIndex("ClienteId");
 
@@ -1074,6 +1295,47 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Pulse.Domain.Caja", b =>
+                {
+                    b.HasOne("Pulse.Domain.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.CajaSesion", b =>
+                {
+                    b.HasOne("Pulse.Domain.Caja", "Caja")
+                        .WithMany()
+                        .HasForeignKey("CajaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pulse.Domain.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Caja");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.CajaSesionLocalMapping", b =>
+                {
+                    b.HasOne("Pulse.Domain.CajaSesion", "CajaSesion")
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("CajaSesion");
+                });
+
             modelBuilder.Entity("Pulse.Domain.Cliente", b =>
                 {
                     b.HasOne("Pulse.Domain.Tenant", "Tenant")
@@ -1098,6 +1360,11 @@ namespace Pulse.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Pulse.Domain.Cobro", b =>
                 {
+                    b.HasOne("Pulse.Domain.CajaSesion", "CajaSesion")
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Pulse.Domain.Cliente", "Cliente")
                         .WithMany()
                         .HasForeignKey("ClienteId")
@@ -1109,6 +1376,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("CajaSesion");
 
                     b.Navigation("Cliente");
 
@@ -1156,8 +1425,43 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Navigation("Compra");
                 });
 
+            modelBuilder.Entity("Pulse.Domain.MovimientoCaja", b =>
+                {
+                    b.HasOne("Pulse.Domain.CajaSesion", "CajaSesion")
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Pulse.Domain.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CajaSesion");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("Pulse.Domain.MovimientoCajaLocalMapping", b =>
+                {
+                    b.HasOne("Pulse.Domain.MovimientoCaja", "Movimiento")
+                        .WithMany()
+                        .HasForeignKey("MovimientoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Movimiento");
+                });
+
             modelBuilder.Entity("Pulse.Domain.PagoProveedor", b =>
                 {
+                    b.HasOne("Pulse.Domain.CajaSesion", "CajaSesion")
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Pulse.Domain.Proveedor", "Proveedor")
                         .WithMany()
                         .HasForeignKey("ProveedorId")
@@ -1169,6 +1473,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("CajaSesion");
 
                     b.Navigation("Proveedor");
 
@@ -1254,6 +1560,11 @@ namespace Pulse.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("Pulse.Domain.Venta", b =>
                 {
+                    b.HasOne("Pulse.Domain.CajaSesion", "CajaSesion")
+                        .WithMany()
+                        .HasForeignKey("CajaSesionId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Pulse.Domain.Cliente", "Cliente")
                         .WithMany()
                         .HasForeignKey("ClienteId")
@@ -1264,6 +1575,8 @@ namespace Pulse.Infrastructure.Data.Migrations
                         .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("CajaSesion");
 
                     b.Navigation("Cliente");
 

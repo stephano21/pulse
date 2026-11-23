@@ -1,4 +1,5 @@
 <Solution>
+  <Folder Name="/src/" />
   <Folder Name="/src/1-Domain/">
     <Project Path="src/Pulse.Domain/Pulse.Domain.csproj" />
   </Folder>
@@ -10,5 +11,8 @@
   </Folder>
   <Folder Name="/src/4-Presentation/">
     <Project Path="src/Pulse.Api/Pulse.Api.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pulse.Tests/Pulse.Tests.csproj" />
   </Folder>
 </Solution>

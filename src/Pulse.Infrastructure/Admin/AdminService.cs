@@ -687,6 +687,24 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
         if (aReversar.Count == 0)
             throw new InvalidOperationException("Esta venta ya fue completamente reversada.");
 
+        // La devolución sale de un turno de caja: el indicado, o el de la venta original si sigue abierto.
+        Guid? cajaSesionId = null;
+        if (request.CajaSesionId.HasValue)
+        {
+            var sesionOk = await db.CajaSesiones.AnyAsync(
+                s => s.Id == request.CajaSesionId.Value && s.TenantId == tenantId && s.CerradaAt == null, ct);
+            if (!sesionOk)
+                throw new InvalidOperationException("El turno de caja indicado no existe o ya está cerrado.");
+            cajaSesionId = request.CajaSesionId;
+        }
+        else if (venta.CajaSesionId.HasValue)
+        {
+            var sigueAbierta = await db.CajaSesiones.AnyAsync(
+                s => s.Id == venta.CajaSesionId.Value && s.CerradaAt == null, ct);
+            if (sigueAbierta)
+                cajaSesionId = venta.CajaSesionId;
+        }
+
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
         var reversoId = Guid.NewGuid();
@@ -733,6 +751,7 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
             VendedorId = actorUserId,
             ReversaDeVentaId = venta.Id,
             MotivoReverso = string.IsNullOrWhiteSpace(request.Motivo) ? null : request.Motivo.Trim(),
+            CajaSesionId = cajaSesionId,
             CreatedAt = DateTimeOffset.UtcNow
         };
 
@@ -756,6 +775,7 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
             VendedorEmail = actorEmail,
             ReversaDeVentaId = reverso.ReversaDeVentaId,
             MotivoReverso = reverso.MotivoReverso,
+            CajaSesionId = reverso.CajaSesionId,
             CreatedAt = reverso.CreatedAt,
             Lineas = lineasReverso.Select(l => new VentaLineaDto
             {

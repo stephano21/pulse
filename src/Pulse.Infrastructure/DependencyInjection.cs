@@ -76,6 +76,7 @@ public static class DependencyInjection
             services.AddSingleton<IEmailSender, LoggingEmailSender>();
 
         services.AddScoped<ISyncService, SyncService>();
+        services.AddScoped<ICajaService, Pulse.Infrastructure.Cajas.CajaService>();
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
         services.AddScoped<IAdminService, AdminService>();
 

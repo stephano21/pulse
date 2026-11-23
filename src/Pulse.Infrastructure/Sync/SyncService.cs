@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Pulse.Application.Abstractions;
 using Pulse.Application.Sync;
 using Pulse.Domain;
+using Pulse.Infrastructure.Cajas;
 using Pulse.Infrastructure.Data;
 
 namespace Pulse.Infrastructure.Sync;
@@ -203,6 +204,8 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                     throw new InvalidOperationException($"Venta fiado requiere cliente_id o cliente_local_id válido (local_id={item.LocalId}).");
             }
 
+            var cajaSesionId = await ResolveCajaSesionIdAsync(tenantId, item.CajaSesionId, item.CajaSesionLocalId, $"venta local_id={item.LocalId}", ct);
+
             await using var tx = await db.Database.BeginTransactionAsync(ct);
             try
             {
@@ -213,12 +216,13 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 {
                     Id = ventaId,
                     TenantId = tenantId,
-                    Fecha = item.Fecha,
+                    Fecha = item.Fecha.ToUniversalTime(),
                     Total = item.Total,
                     MetodoPago = item.MetodoPago,
                     Estado = item.Estado,
                     ClienteId = clienteResolved,
                     VendedorId = vendedorId,
+                    CajaSesionId = cajaSesionId,
                     CreatedAt = DateTimeOffset.UtcNow
                 };
                 db.Ventas.Add(venta);
@@ -252,6 +256,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
 
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
+                await CajaArqueo.RefrescarSiCerradaAsync(db, cajaSesionId, ct);
                 await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityVenta, item.LocalId, ventaId, "created", ct);
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = ventaId, Status = "created", Lineas = lineResults });
             }
@@ -292,13 +297,17 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             if (!clienteExists)
                 throw new InvalidOperationException($"Cliente {item.ClienteId} no existe en el tenant.");
 
+            var cobroCajaSesionId = await ResolveCajaSesionIdAsync(tenantId, item.CajaSesionId, item.CajaSesionLocalId, $"cobro local_id={item.LocalId}", ct);
+
             var cobro = new Cobro
             {
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 ClienteId = item.ClienteId,
                 Monto = item.Monto,
-                Fecha = item.Fecha,
+                MetodoPago = item.MetodoPago,
+                Fecha = item.Fecha.ToUniversalTime(),
+                CajaSesionId = cobroCajaSesionId,
                 CreatedAt = DateTimeOffset.UtcNow
             };
             db.Cobros.Add(cobro);
@@ -311,6 +320,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 CreatedAt = DateTimeOffset.UtcNow
             });
             await db.SaveChangesAsync(ct);
+            await CajaArqueo.RefrescarSiCerradaAsync(db, cobroCajaSesionId, ct);
             await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityCobro, item.LocalId, cobro.Id, "created", ct);
             results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = cobro.Id, Status = "created" });
         }
@@ -432,7 +442,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 TenantId = tenantId,
                 ProveedorId = item.ProveedorId,
                 Monto = item.Monto,
-                Fecha = item.Fecha,
+                Fecha = item.Fecha.ToUniversalTime(),
                 Nota = NullIfBlank(item.Nota),
                 CreatedAt = DateTimeOffset.UtcNow
             };
@@ -490,6 +500,8 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                     throw new InvalidOperationException("El comprobante no existe o no pertenece a este tenant.");
             }
 
+            var pagoCajaSesionId = await ResolveCajaSesionIdAsync(tenantId, item.CajaSesionId, item.CajaSesionLocalId, $"pago local_id={item.LocalId}", ct);
+
             var pago = new PagoProveedor
             {
                 Id = Guid.NewGuid(),
@@ -497,9 +509,10 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 ProveedorId = item.ProveedorId,
                 Monto = item.Monto,
                 MetodoPago = item.MetodoPago,
-                Fecha = item.Fecha,
+                Fecha = item.Fecha.ToUniversalTime(),
                 Nota = NullIfBlank(item.Nota),
                 ComprobanteFileId = item.ComprobanteFileId,
+                CajaSesionId = pagoCajaSesionId,
                 CreatedAt = DateTimeOffset.UtcNow
             };
             db.PagosProveedor.Add(pago);
@@ -512,6 +525,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 CreatedAt = DateTimeOffset.UtcNow
             });
             await db.SaveChangesAsync(ct);
+            await CajaArqueo.RefrescarSiCerradaAsync(db, pagoCajaSesionId, ct);
             await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityPagoProveedor, item.LocalId, pago.Id, "created", ct);
             results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = pago.Id, Status = "created" });
         }
@@ -775,6 +789,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             VendedorEmail = v.VendedorId.HasValue && emailsByVendedorId.TryGetValue(v.VendedorId.Value, out var vEmail) ? vEmail : null,
             ReversaDeVentaId = v.ReversaDeVentaId,
             MotivoReverso = v.MotivoReverso,
+            CajaSesionId = v.CajaSesionId,
             CreatedAt = v.CreatedAt,
             Lineas = v.Lineas.Select(l => new VentaLineaDto
             {
@@ -835,7 +850,9 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             LocalId = localIds.TryGetValue(c.Id, out var clid) ? clid : null,
             ClienteId = c.ClienteId,
             Monto = c.Monto,
+            MetodoPago = c.MetodoPago,
             Fecha = c.Fecha,
+            CajaSesionId = c.CajaSesionId,
             CreatedAt = c.CreatedAt
         }).ToList();
 
@@ -1053,6 +1070,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             ComprobanteUrl = p.ComprobanteFileId.HasValue && keysByFileId.TryGetValue(p.ComprobanteFileId.Value, out var key)
                 ? storage.GetPresignedUrl(key)
                 : null,
+            CajaSesionId = p.CajaSesionId,
             CreatedAt = p.CreatedAt
         }).ToList();
 
@@ -1117,6 +1135,31 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             var m = await db.ProductLocalMappings.AsNoTracking()
                 .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.LocalId == localId.Value, ct);
             return m?.ProductId;
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Turno de caja de una transacción: por id remoto o por el local de la app. Ninguno = null
+    /// (transacción sin caja, como las anteriores a esta función). Si se mandó alguno y no
+    /// existe en el tenant, falla: la app tiene que subir el turno antes que sus transacciones.
+    /// </summary>
+    private async Task<Guid?> ResolveCajaSesionIdAsync(Guid tenantId, Guid? remote, long? localId, string contexto, CancellationToken ct)
+    {
+        if (remote.HasValue)
+        {
+            var ok = await db.CajaSesiones.AnyAsync(s => s.TenantId == tenantId && s.Id == remote.Value, ct);
+            if (!ok)
+                throw new InvalidOperationException($"Turno de caja {remote.Value} no existe en el tenant ({contexto}).");
+            return remote;
+        }
+        if (localId.HasValue)
+        {
+            var m = await db.CajaSesionLocalMappings.AsNoTracking()
+                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.LocalId == localId.Value, ct);
+            if (m == null)
+                throw new InvalidOperationException($"Turno de caja con caja_sesion_local_id={localId.Value} todavía no se sincronizó; subí /sync/caja-sesiones primero ({contexto}).");
+            return m.CajaSesionId;
         }
         return null;
     }
