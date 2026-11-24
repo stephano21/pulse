@@ -148,9 +148,15 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
 
             // ── Turno nuevo ──
             var caja = await db.Cajas.AsNoTracking()
-                .FirstOrDefaultAsync(c => c.Id == item.CajaId && c.TenantId == tenantId && c.DeletedAt == null, ct);
+                .FirstOrDefaultAsync(c => c.Id == item.CajaId && c.TenantId == tenantId, ct);
             if (caja is null)
                 throw new InvalidOperationException($"Caja {item.CajaId} no existe en el tenant (local_id={item.LocalId}).");
+            // Eliminada después de que el teléfono la bajó: se rechaza solo este turno, no el lote.
+            if (caja.DeletedAt != null)
+            {
+                results.Add(Rejected(item.LocalId, $"La caja \"{caja.Nombre}\" fue eliminada."));
+                continue;
+            }
 
             // Reglas que pueden fallar por concurrencia entre dispositivos offline: no se tira el
             // lote entero, se rechaza solo este turno con el motivo para que la app lo muestre.
