@@ -265,6 +265,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -275,7 +282,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("CajaSesionId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("caja_sesion_local_mappings", "pulse");
@@ -331,6 +338,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -341,7 +355,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("ClienteId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("cliente_local_mappings", "pulse");
@@ -400,6 +414,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -410,7 +431,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("CobroId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("cobro_local_mappings", "pulse");
@@ -463,6 +484,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -473,7 +501,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("CompraId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("compra_proveedor_local_mappings", "pulse");
@@ -574,6 +602,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -587,7 +622,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("MovimientoId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("movimiento_caja_local_mappings", "pulse");
@@ -652,6 +687,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -665,7 +707,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("PagoId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("pago_proveedor_local_mappings", "pulse");
@@ -769,6 +811,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -782,7 +831,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("ProductId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("product_local_mappings", "pulse");
@@ -839,6 +888,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -852,7 +908,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("ProveedorId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("proveedor_local_mappings", "pulse");
@@ -1004,6 +1060,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -1017,7 +1080,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("UnidadId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("unidad_medida_local_mappings", "pulse");
@@ -1128,6 +1191,13 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("DeviceId")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasDefaultValue("");
+
                     b.Property<long>("LocalId")
                         .HasColumnType("bigint");
 
@@ -1141,7 +1211,7 @@ namespace Pulse.Infrastructure.Data.Migrations
 
                     b.HasIndex("VentaId");
 
-                    b.HasIndex("TenantId", "LocalId")
+                    b.HasIndex("TenantId", "DeviceId", "LocalId")
                         .IsUnique();
 
                     b.ToTable("venta_local_mappings", "pulse");

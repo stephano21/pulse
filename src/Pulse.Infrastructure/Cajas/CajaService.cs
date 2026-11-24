@@ -9,8 +9,11 @@ using Pulse.Infrastructure.Sync;
 
 namespace Pulse.Infrastructure.Cajas;
 
-public sealed class CajaService(PulseDbContext db) : ICajaService
+public sealed class CajaService(PulseDbContext db, ISyncDeviceContext device) : ICajaService
 {
+    /// <summary>Dispositivo del request: los local_id solo son únicos dentro de un teléfono.</summary>
+    private string Dev => device.DeviceId;
+
     private const string EntityCajaSesion = "caja_sesion";
     private const string EntityMovimientoCaja = "movimiento_caja";
 
@@ -123,14 +126,19 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
             if (item.MontoContado is < 0)
                 throw new InvalidOperationException($"El monto contado no puede ser negativo (local_id={item.LocalId}).");
 
-            var mapping = await db.CajaSesionLocalMappings
+            // Turno ya conocido: por su id remoto (sirve también para cerrar un turno abierto en otro
+            // teléfono) o por el local_id de este teléfono.
+            var conocido = item.CajaSesionId is Guid sid
+                ? await db.CajaSesiones.FirstOrDefaultAsync(x => x.Id == sid && x.TenantId == tenantId, ct)
+                : null;
+            conocido ??= (await db.CajaSesionLocalMappings
                 .Include(m => m.CajaSesion)
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct))?.CajaSesion;
 
             // ── Turno ya conocido: solo puede cerrarse ──
-            if (mapping?.CajaSesion != null)
+            if (conocido != null)
             {
-                var existente = mapping.CajaSesion;
+                var existente = conocido;
                 if (!item.CerradaAt.HasValue || existente.CerradaAt.HasValue)
                 {
                     // Reintento de apertura, o cierre que ya se aplicó: nada que hacer.
@@ -196,6 +204,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 CajaSesionId = sesion.Id,
                 CreatedAt = now
             });
@@ -275,7 +284,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
         var localIds = ids.Count == 0
             ? new Dictionary<Guid, long>()
             : await db.CajaSesionLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ids.Contains(m.CajaSesionId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ids.Contains(m.CajaSesionId))
                 .ToDictionaryAsync(m => m.CajaSesionId, m => m.LocalId, ct);
 
         return new PagedCajaSesionesResponse
@@ -318,7 +327,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
             }
 
             var existingMap = await db.MovimientoCajaLocalMappings
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct);
             if (existingMap != null)
             {
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existingMap.MovimientoId, Status = "duplicate" });
@@ -341,7 +350,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
             else if (item.CajaSesionLocalId.HasValue)
             {
                 sesionId = await db.CajaSesionLocalMappings.AsNoTracking()
-                    .Where(m => m.TenantId == tenantId && m.LocalId == item.CajaSesionLocalId.Value)
+                    .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.CajaSesionLocalId.Value)
                     .Select(m => (Guid?)m.CajaSesionId)
                     .FirstOrDefaultAsync(ct);
                 if (sesionId == null)
@@ -370,6 +379,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 MovimientoId = mov.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -412,7 +422,7 @@ public sealed class CajaService(PulseDbContext db) : ICajaService
         var localIds = ids.Count == 0
             ? new Dictionary<Guid, long>()
             : await db.MovimientoCajaLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ids.Contains(m.MovimientoId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ids.Contains(m.MovimientoId))
                 .ToDictionaryAsync(m => m.MovimientoId, m => m.LocalId, ct);
 
         return new PagedMovimientosCajaResponse

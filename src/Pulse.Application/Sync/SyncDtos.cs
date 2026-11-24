@@ -29,6 +29,8 @@ public sealed class SyncBatchResponse
 public sealed class ProductoSyncItem
 {
     public long LocalId { get; set; }
+    /// <summary>Id remoto si la app ya lo conoce: se actualiza ese registro directo (no se busca por local_id).</summary>
+    public Guid? RemoteId { get; set; }
     public string? MutationId { get; set; }
     public string Nombre { get; set; } = "";
     public decimal PrecioVenta { get; set; }
@@ -47,6 +49,8 @@ public sealed class ProductosSyncRequest
 public sealed class ClienteSyncItem
 {
     public long LocalId { get; set; }
+    /// <summary>Id remoto si la app ya lo conoce: se actualiza ese registro directo (no se busca por local_id).</summary>
+    public Guid? RemoteId { get; set; }
     public string? MutationId { get; set; }
     public string Nombre { get; set; } = "";
     public decimal DeudaInicial { get; set; }
@@ -245,6 +249,8 @@ public sealed class PagedCobrosResponse
 public sealed class UnidadSyncItem
 {
     public long LocalId { get; set; }
+    /// <summary>Id remoto si la app ya lo conoce: se actualiza ese registro directo (no se busca por local_id).</summary>
+    public Guid? RemoteId { get; set; }
     public string? MutationId { get; set; }
     public string Nombre { get; set; } = "";
     public int Unidades { get; set; }
@@ -275,6 +281,8 @@ public sealed class PagedUnidadesResponse
 public sealed class ProveedorSyncItem
 {
     public long LocalId { get; set; }
+    /// <summary>Id remoto si la app ya lo conoce: se actualiza ese registro directo (no se busca por local_id).</summary>
+    public Guid? RemoteId { get; set; }
     public string? MutationId { get; set; }
     public string Nombre { get; set; } = "";
     public string? Telefono { get; set; }

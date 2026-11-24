@@ -7,8 +7,11 @@ using Pulse.Infrastructure.Data;
 
 namespace Pulse.Infrastructure.Sync;
 
-public sealed class SyncService(PulseDbContext db, IFileStorageService storage) : ISyncService
+public sealed class SyncService(PulseDbContext db, IFileStorageService storage, ISyncDeviceContext device) : ISyncService
 {
+    /// <summary>Dispositivo del request: los local_id solo son únicos dentro de un teléfono.</summary>
+    private string Dev => device.DeviceId;
+
     private const string EntityProducto = "producto";
     private const string EntityCliente = "cliente";
     private const string EntityVenta = "venta";
@@ -33,19 +36,23 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 }
             }
 
-            var mapping = await db.ProductLocalMappings
+            // Si la app ya conoce el id remoto lo manda: se actualiza directo, sin depender del local_id.
+            var existente = item.RemoteId is Guid rid
+                ? await db.Products.FirstOrDefaultAsync(x => x.Id == rid && x.TenantId == tenantId, ct)
+                : null;
+            existente ??= (await db.ProductLocalMappings
                 .Include(m => m.Product)
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct))?.Product;
 
             if (item.Deleted)
             {
-                if (mapping?.Product != null)
+                if (existente != null)
                 {
-                    mapping.Product.DeletedAt = DateTimeOffset.UtcNow;
-                    mapping.Product.UpdatedAt = DateTimeOffset.UtcNow;
+                    existente.DeletedAt = DateTimeOffset.UtcNow;
+                    existente.UpdatedAt = DateTimeOffset.UtcNow;
                     await db.SaveChangesAsync(ct);
-                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityProducto, item.LocalId, mapping.Product.Id, "deleted", ct);
-                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = mapping.Product.Id, Status = "deleted" });
+                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityProducto, item.LocalId, existente.Id, "deleted", ct);
+                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existente.Id, Status = "deleted" });
                 }
                 else
                 {
@@ -54,9 +61,9 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 continue;
             }
 
-            if (mapping?.Product != null)
+            if (existente != null)
             {
-                var p = mapping.Product;
+                var p = existente;
                 p.Nombre = item.Nombre;
                 p.PrecioVenta = item.PrecioVenta;
                 p.PrecioCosto = item.PrecioCosto;
@@ -87,6 +94,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 ProductId = product.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -113,19 +121,23 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 }
             }
 
-            var mapping = await db.ClienteLocalMappings
+            // Si la app ya conoce el id remoto lo manda: se actualiza directo, sin depender del local_id.
+            var existente = item.RemoteId is Guid rid
+                ? await db.Clientes.FirstOrDefaultAsync(x => x.Id == rid && x.TenantId == tenantId, ct)
+                : null;
+            existente ??= (await db.ClienteLocalMappings
                 .Include(m => m.Cliente)
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct))?.Cliente;
 
             if (item.Deleted)
             {
-                if (mapping?.Cliente != null)
+                if (existente != null)
                 {
-                    mapping.Cliente.DeletedAt = DateTimeOffset.UtcNow;
-                    mapping.Cliente.UpdatedAt = DateTimeOffset.UtcNow;
+                    existente.DeletedAt = DateTimeOffset.UtcNow;
+                    existente.UpdatedAt = DateTimeOffset.UtcNow;
                     await db.SaveChangesAsync(ct);
-                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityCliente, item.LocalId, mapping.Cliente.Id, "deleted", ct);
-                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = mapping.Cliente.Id, Status = "deleted" });
+                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityCliente, item.LocalId, existente.Id, "deleted", ct);
+                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existente.Id, Status = "deleted" });
                 }
                 else
                 {
@@ -134,9 +146,9 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 continue;
             }
 
-            if (mapping?.Cliente != null)
+            if (existente != null)
             {
-                var c = mapping.Cliente;
+                var c = existente;
                 c.Nombre = item.Nombre;
                 c.DeudaInicial = item.DeudaInicial;
                 c.SaldoAFavor = item.SaldoAFavor;
@@ -163,6 +175,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 ClienteId = cliente.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -190,7 +203,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             }
 
             var existingMap = await db.VentaLocalMappings
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct);
             if (existingMap != null)
             {
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existingMap.VentaId, Status = "duplicate" });
@@ -250,6 +263,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                     Id = Guid.NewGuid(),
                     TenantId = tenantId,
                     LocalId = item.LocalId,
+                    DeviceId = Dev,
                     VentaId = ventaId,
                     CreatedAt = DateTimeOffset.UtcNow
                 });
@@ -286,7 +300,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             }
 
             var existingMap = await db.CobroLocalMappings
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct);
             if (existingMap != null)
             {
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existingMap.CobroId, Status = "duplicate" });
@@ -316,6 +330,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 CobroId = cobro.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -343,19 +358,23 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 }
             }
 
-            var mapping = await db.ProveedorLocalMappings
+            // Si la app ya conoce el id remoto lo manda: se actualiza directo, sin depender del local_id.
+            var existente = item.RemoteId is Guid rid
+                ? await db.Proveedores.FirstOrDefaultAsync(x => x.Id == rid && x.TenantId == tenantId, ct)
+                : null;
+            existente ??= (await db.ProveedorLocalMappings
                 .Include(m => m.Proveedor)
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct))?.Proveedor;
 
             if (item.Deleted)
             {
-                if (mapping?.Proveedor != null)
+                if (existente != null)
                 {
-                    mapping.Proveedor.DeletedAt = DateTimeOffset.UtcNow;
-                    mapping.Proveedor.UpdatedAt = DateTimeOffset.UtcNow;
+                    existente.DeletedAt = DateTimeOffset.UtcNow;
+                    existente.UpdatedAt = DateTimeOffset.UtcNow;
                     await db.SaveChangesAsync(ct);
-                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityProveedor, item.LocalId, mapping.Proveedor.Id, "deleted", ct);
-                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = mapping.Proveedor.Id, Status = "deleted" });
+                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityProveedor, item.LocalId, existente.Id, "deleted", ct);
+                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existente.Id, Status = "deleted" });
                 }
                 else
                 {
@@ -364,9 +383,9 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 continue;
             }
 
-            if (mapping?.Proveedor != null)
+            if (existente != null)
             {
-                var pr = mapping.Proveedor;
+                var pr = existente;
                 pr.Nombre = item.Nombre;
                 pr.Telefono = NullIfBlank(item.Telefono);
                 pr.Notas = NullIfBlank(item.Notas);
@@ -395,6 +414,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 ProveedorId = proveedor.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -422,7 +442,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             }
 
             var existingMap = await db.CompraProveedorLocalMappings
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct);
             if (existingMap != null)
             {
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existingMap.CompraId, Status = "duplicate" });
@@ -452,6 +472,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 CompraId = compra.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -479,7 +500,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
             }
 
             var existingMap = await db.PagoProveedorLocalMappings
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct);
             if (existingMap != null)
             {
                 results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existingMap.PagoId, Status = "duplicate" });
@@ -521,6 +542,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 PagoId = pago.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -548,19 +570,23 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 }
             }
 
-            var mapping = await db.UnidadMedidaLocalMappings
+            // Si la app ya conoce el id remoto lo manda: se actualiza directo, sin depender del local_id.
+            var existente = item.RemoteId is Guid rid
+                ? await db.Unidades.FirstOrDefaultAsync(x => x.Id == rid && x.TenantId == tenantId, ct)
+                : null;
+            existente ??= (await db.UnidadMedidaLocalMappings
                 .Include(m => m.Unidad)
-                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.LocalId == item.LocalId, ct);
+                .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.DeviceId == Dev && m.LocalId == item.LocalId, ct))?.Unidad;
 
             if (item.Deleted)
             {
-                if (mapping?.Unidad != null)
+                if (existente != null)
                 {
-                    mapping.Unidad.DeletedAt = DateTimeOffset.UtcNow;
-                    mapping.Unidad.UpdatedAt = DateTimeOffset.UtcNow;
+                    existente.DeletedAt = DateTimeOffset.UtcNow;
+                    existente.UpdatedAt = DateTimeOffset.UtcNow;
                     await db.SaveChangesAsync(ct);
-                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityUnidad, item.LocalId, mapping.Unidad.Id, "deleted", ct);
-                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = mapping.Unidad.Id, Status = "deleted" });
+                    await RegisterMutationIfAnyAsync(tenantId, item.MutationId, EntityUnidad, item.LocalId, existente.Id, "deleted", ct);
+                    results.Add(new SyncResultItem { LocalId = item.LocalId, RemoteId = existente.Id, Status = "deleted" });
                 }
                 else
                 {
@@ -569,9 +595,9 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 continue;
             }
 
-            if (mapping?.Unidad != null)
+            if (existente != null)
             {
-                var u = mapping.Unidad;
+                var u = existente;
                 u.Nombre = item.Nombre;
                 u.Unidades = item.Unidades;
                 u.UpdatedAt = ClockMax(u.UpdatedAt, item.ClientUpdatedAt);
@@ -596,6 +622,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
                 Id = Guid.NewGuid(),
                 TenantId = tenantId,
                 LocalId = item.LocalId,
+                DeviceId = Dev,
                 UnidadId = unidad.Id,
                 CreatedAt = DateTimeOffset.UtcNow
             });
@@ -641,7 +668,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (productIds.Count > 0)
         {
             localIds = await db.ProductLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && productIds.Contains(m.ProductId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && productIds.Contains(m.ProductId))
                 .ToDictionaryAsync(m => m.ProductId, m => m.LocalId, ct);
         }
 
@@ -704,7 +731,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (clienteIds.Count > 0)
         {
             localIds = await db.ClienteLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && clienteIds.Contains(m.ClienteId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && clienteIds.Contains(m.ClienteId))
                 .ToDictionaryAsync(m => m.ClienteId, m => m.LocalId, ct);
         }
 
@@ -758,7 +785,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (ventaIds.Count > 0)
         {
             localIds = await db.VentaLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ventaIds.Contains(m.VentaId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ventaIds.Contains(m.VentaId))
                 .ToDictionaryAsync(m => m.VentaId, m => m.LocalId, ct);
         }
 
@@ -840,7 +867,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (cobroIds.Count > 0)
         {
             localIds = await db.CobroLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && cobroIds.Contains(m.CobroId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && cobroIds.Contains(m.CobroId))
                 .ToDictionaryAsync(m => m.CobroId, m => m.LocalId, ct);
         }
 
@@ -893,7 +920,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (unidadIds.Count > 0)
         {
             localIds = await db.UnidadMedidaLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && unidadIds.Contains(m.UnidadId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && unidadIds.Contains(m.UnidadId))
                 .ToDictionaryAsync(m => m.UnidadId, m => m.LocalId, ct);
         }
 
@@ -943,7 +970,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (ids.Count > 0)
         {
             localIds = await db.ProveedorLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ids.Contains(m.ProveedorId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ids.Contains(m.ProveedorId))
                 .ToDictionaryAsync(m => m.ProveedorId, m => m.LocalId, ct);
         }
 
@@ -995,7 +1022,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (ids.Count > 0)
         {
             localIds = await db.CompraProveedorLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ids.Contains(m.CompraId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ids.Contains(m.CompraId))
                 .ToDictionaryAsync(m => m.CompraId, m => m.LocalId, ct);
         }
 
@@ -1047,7 +1074,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (ids.Count > 0)
         {
             localIds = await db.PagoProveedorLocalMappings.AsNoTracking()
-                .Where(m => m.TenantId == tenantId && ids.Contains(m.PagoId))
+                .Where(m => m.TenantId == tenantId && m.DeviceId == Dev && ids.Contains(m.PagoId))
                 .ToDictionaryAsync(m => m.PagoId, m => m.LocalId, ct);
         }
 
@@ -1117,7 +1144,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (localId.HasValue)
         {
             var m = await db.ClienteLocalMappings.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.LocalId == localId.Value, ct);
+                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.DeviceId == Dev && x.LocalId == localId.Value, ct);
             return m?.ClienteId;
         }
         return null;
@@ -1133,7 +1160,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (localId.HasValue)
         {
             var m = await db.ProductLocalMappings.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.LocalId == localId.Value, ct);
+                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.DeviceId == Dev && x.LocalId == localId.Value, ct);
             return m?.ProductId;
         }
         return null;
@@ -1156,7 +1183,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage) 
         if (localId.HasValue)
         {
             var m = await db.CajaSesionLocalMappings.AsNoTracking()
-                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.LocalId == localId.Value, ct);
+                .FirstOrDefaultAsync(x => x.TenantId == tenantId && x.DeviceId == Dev && x.LocalId == localId.Value, ct);
             if (m == null)
                 throw new InvalidOperationException($"Turno de caja con caja_sesion_local_id={localId.Value} todavía no se sincronizó; subí /sync/caja-sesiones primero ({contexto}).");
             return m.CajaSesionId;

@@ -63,6 +63,11 @@ public sealed class ProductLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ProductId { get; set; }
     public Product? Product { get; set; }
@@ -86,6 +91,11 @@ public sealed class ClienteLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ClienteId { get; set; }
     public Cliente? Cliente { get; set; }
@@ -150,6 +160,11 @@ public sealed class VentaLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid VentaId { get; set; }
     public Venta? Venta { get; set; }
@@ -181,6 +196,11 @@ public sealed class CobroLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid CobroId { get; set; }
     public Cobro? Cobro { get; set; }
@@ -211,6 +231,11 @@ public sealed class ProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ProveedorId { get; set; }
     public Proveedor? Proveedor { get; set; }
@@ -235,6 +260,11 @@ public sealed class CompraProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid CompraId { get; set; }
     public CompraProveedor? Compra { get; set; }
@@ -270,6 +300,11 @@ public sealed class PagoProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid PagoId { get; set; }
     public PagoProveedor? Pago { get; set; }
@@ -339,6 +374,11 @@ public sealed class CajaSesionLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid CajaSesionId { get; set; }
     public CajaSesion? CajaSesion { get; set; }
@@ -369,6 +409,11 @@ public sealed class MovimientoCajaLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid MovimientoId { get; set; }
     public MovimientoCaja? Movimiento { get; set; }
@@ -415,6 +460,11 @@ public sealed class UnidadMedidaLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid UnidadId { get; set; }
     public UnidadMedida? Unidad { get; set; }

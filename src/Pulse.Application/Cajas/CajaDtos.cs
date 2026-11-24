@@ -41,6 +41,9 @@ public sealed class UpsertCajaRequest
 public sealed class CajaSesionSyncItem
 {
     public long LocalId { get; set; }
+
+    /// <summary>Id remoto del turno si la app ya lo conoce (obligatorio para cerrar un turno que se abrió en otro teléfono).</summary>
+    public Guid? CajaSesionId { get; set; }
     public string? MutationId { get; set; }
     public Guid CajaId { get; set; }
     public decimal MontoApertura { get; set; }

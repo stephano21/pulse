@@ -43,8 +43,8 @@ public sealed class CajaIntegrationTests : IAsyncLifetime
         clienteId = cliente.Id;
         proveedorId = proveedor.Id;
 
-        cajas = new CajaService(db);
-        sync = new SyncService(db, null!);
+        cajas = new CajaService(db, new FixedSyncDeviceContext("tel-A"));
+        sync = new SyncService(db, null!, new FixedSyncDeviceContext("tel-A"));
         var caja = await cajas.CreateCajaAsync(tenantId, new UpsertCajaRequest { Nombre = "Caja principal", MontoAperturaSugerido = 100m }, default);
         cajaId = caja.Id;
     }
@@ -278,6 +278,109 @@ public sealed class CajaIntegrationTests : IAsyncLifetime
         Assert.Null(vendedor.Diferencia);
         Assert.Equal(140m, vendedor.MontoContado);   // lo que él contó sí lo ve
         Assert.Equal(100m, vendedor.MontoApertura);
+    }
+
+    // ───────── Varios teléfonos en el mismo negocio (local_id repetidos) ─────────
+
+    private SyncService SyncDe(string telefono) => new(db, null!, new FixedSyncDeviceContext(telefono));
+    private CajaService CajasDe(string telefono) => new(db, new FixedSyncDeviceContext(telefono));
+
+    private static VentasSyncRequest UnaVenta(long localId, decimal total) => new()
+    {
+        Items = [new VentaSyncItem
+        {
+            LocalId = localId, Fecha = T0, Total = total, MetodoPago = MetodoPago.Efectivo, Estado = EstadoVenta.cobrado,
+            LineItems = [new VentaLineaSyncItem { LocalId = 1, Descripcion = "Item", Cantidad = 1, PrecioUnitario = total, Subtotal = total }]
+        }]
+    };
+
+    [Fact]
+    public async Task Dos_telefonos_con_el_mismo_local_id_crean_ventas_distintas()
+    {
+        // Antes del arreglo, la segunda volvía como "duplicate" de la primera y se perdía.
+        var a = await SyncDe("tel-A").PushVentasAsync(tenantId, userId, UnaVenta(1, 10m), default);
+        var b = await SyncDe("tel-B").PushVentasAsync(tenantId, userId, UnaVenta(1, 25m), default);
+
+        Assert.Equal("created", a.Results[0].Status);
+        Assert.Equal("created", b.Results[0].Status);
+        Assert.NotEqual(a.Results[0].RemoteId, b.Results[0].RemoteId);
+        Assert.Equal(new[] { 10m, 25m }, await db.Ventas.AsNoTracking().OrderBy(v => v.Total).Select(v => v.Total).ToArrayAsync());
+
+        // El reintento de cada teléfono sí sigue siendo idempotente.
+        var bOtraVez = await SyncDe("tel-B").PushVentasAsync(tenantId, userId, UnaVenta(1, 25m), default);
+        Assert.Equal("duplicate", bOtraVez.Results[0].Status);
+        Assert.Equal(b.Results[0].RemoteId, bOtraVez.Results[0].RemoteId);
+    }
+
+    [Fact]
+    public async Task Productos_de_dos_telefonos_con_el_mismo_local_id_no_se_pisan()
+    {
+        ProductosSyncRequest Prod(string nombre, Guid? remoteId = null) => new()
+        {
+            Items = [new ProductoSyncItem { LocalId = 7, RemoteId = remoteId, Nombre = nombre, PrecioVenta = 1, Stock = 5, ClientUpdatedAt = T0 }]
+        };
+
+        var arroz = (await SyncDe("tel-A").PushProductosAsync(tenantId, Prod("Arroz"), default)).Results[0];
+        var aceite = (await SyncDe("tel-B").PushProductosAsync(tenantId, Prod("Aceite"), default)).Results[0];
+        Assert.Equal("created", aceite.Status);
+        Assert.NotEqual(arroz.RemoteId, aceite.RemoteId);
+
+        // tel-B edita el producto que creó tel-A usando el id remoto (lo bajó por pull).
+        var edit = (await SyncDe("tel-B").PushProductosAsync(tenantId, Prod("Arroz 2kg", arroz.RemoteId), default)).Results[0];
+        Assert.Equal("updated", edit.Status);
+        Assert.Equal(arroz.RemoteId, edit.RemoteId);
+
+        var nombres = await db.Products.AsNoTracking().OrderBy(p => p.Nombre).Select(p => p.Nombre).ToListAsync();
+        Assert.Equal(["Aceite", "Arroz 2kg"], nombres);
+    }
+
+    [Fact]
+    public async Task Venta_fiada_resuelve_el_cliente_local_del_propio_telefono()
+    {
+        ClientesSyncRequest Cli(string nombre) => new() { Items = [new ClienteSyncItem { LocalId = 3, Nombre = nombre, ClientUpdatedAt = T0 }] };
+        var luis = (await SyncDe("tel-A").PushClientesAsync(tenantId, Cli("Luis"), default)).Results[0].RemoteId;
+        var marta = (await SyncDe("tel-B").PushClientesAsync(tenantId, Cli("Marta"), default)).Results[0].RemoteId;
+
+        var venta = await SyncDe("tel-B").PushVentasAsync(tenantId, userId, new VentasSyncRequest
+        {
+            Items = [new VentaSyncItem
+            {
+                LocalId = 50, Fecha = T0, Total = 5m, MetodoPago = MetodoPago.Efectivo, Estado = EstadoVenta.fiado, ClienteLocalId = 3,
+                LineItems = [new VentaLineaSyncItem { LocalId = 1, Descripcion = "Item", Cantidad = 1, PrecioUnitario = 5m, Subtotal = 5m }]
+            }]
+        }, default);
+
+        var clienteDeLaVenta = await db.Ventas.AsNoTracking().Where(v => v.Id == venta.Results[0].RemoteId).Select(v => v.ClienteId).SingleAsync();
+        Assert.Equal(marta, clienteDeLaVenta);   // no Luis, que tiene el mismo local_id en tel-A
+        Assert.NotEqual(luis, clienteDeLaVenta);
+    }
+
+    [Fact]
+    public async Task Turno_abierto_en_un_telefono_se_cierra_desde_otro_por_id_remoto()
+    {
+        var sesionId = (await CajasDe("tel-A").PushSesionesAsync(tenantId, userId, new CajaSesionesSyncRequest
+        {
+            Items = [new CajaSesionSyncItem { LocalId = 1, CajaId = cajaId, MontoApertura = 100m, AbiertaAt = T0 }]
+        }, default)).Results[0].RemoteId;
+
+        // tel-B tiene su propio turno local 1 (otro número en su base) y cierra el turno compartido por id remoto.
+        var cierre = await CajasDe("tel-B").PushSesionesAsync(tenantId, userId, new CajaSesionesSyncRequest
+        {
+            Items = [new CajaSesionSyncItem { LocalId = 99, CajaSesionId = sesionId, CajaId = cajaId, MontoApertura = 100m, AbiertaAt = T0, CerradaAt = T0.AddHours(8), MontoContado = 100m }]
+        }, default);
+
+        Assert.Equal("closed", cierre.Results[0].Status);
+        Assert.Equal(sesionId, cierre.Results[0].RemoteId);
+        Assert.Equal(1, await db.CajaSesiones.CountAsync());   // no se creó un turno nuevo
+    }
+
+    [Fact]
+    public async Task App_vieja_sin_dispositivo_sigue_funcionando()
+    {
+        var r = await SyncDe("").PushVentasAsync(tenantId, userId, UnaVenta(1, 10m), default);
+        var r2 = await SyncDe("").PushVentasAsync(tenantId, userId, UnaVenta(1, 10m), default);
+        Assert.Equal("created", r.Results[0].Status);
+        Assert.Equal("duplicate", r2.Results[0].Status);
     }
 
     [Fact]
