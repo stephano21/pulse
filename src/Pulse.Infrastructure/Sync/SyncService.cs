@@ -792,14 +792,18 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage, 
         // Atribución (quién vendió qué): solo tiene sentido para quien ve todo el tenant, no para
         // un Vendedor mirando su propia lista.
         var emailsByVendedorId = new Dictionary<Guid, string>();
+        var nombresByVendedorId = new Dictionary<Guid, string?>();
         if (!scopeToVendedorId.HasValue)
         {
             var vendedorIds = rows.Where(r => r.VendedorId.HasValue).Select(r => r.VendedorId!.Value).Distinct().ToList();
             if (vendedorIds.Count > 0)
             {
-                emailsByVendedorId = await db.Users.AsNoTracking()
+                var vendedores = await db.Users.AsNoTracking()
                     .Where(u => vendedorIds.Contains(u.Id))
-                    .ToDictionaryAsync(u => u.Id, u => u.Email ?? "", ct);
+                    .Select(u => new { u.Id, u.Email, u.FullName })
+                    .ToListAsync(ct);
+                emailsByVendedorId = vendedores.ToDictionary(u => u.Id, u => u.Email ?? "");
+                nombresByVendedorId = vendedores.ToDictionary(u => u.Id, u => u.FullName);
             }
         }
 
@@ -814,6 +818,7 @@ public sealed class SyncService(PulseDbContext db, IFileStorageService storage, 
             ClienteId = v.ClienteId,
             VendedorId = v.VendedorId,
             VendedorEmail = v.VendedorId.HasValue && emailsByVendedorId.TryGetValue(v.VendedorId.Value, out var vEmail) ? vEmail : null,
+            VendedorNombre = v.VendedorId.HasValue && nombresByVendedorId.TryGetValue(v.VendedorId.Value, out var vNombre) ? vNombre : null,
             ReversaDeVentaId = v.ReversaDeVentaId,
             MotivoReverso = v.MotivoReverso,
             CajaSesionId = v.CajaSesionId,

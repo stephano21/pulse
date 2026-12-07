@@ -1250,6 +1250,10 @@ namespace Pulse.Infrastructure.Data.Migrations
                     b.Property<bool>("EmailConfirmed")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("FullName")
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
                     b.Property<string>("GoogleSubject")
                         .HasMaxLength(256)
                         .HasColumnType("character varying(256)");

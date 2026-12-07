@@ -12,6 +12,9 @@ public sealed class ApplicationUser : IdentityUser<Guid>
     /// <summary>Identificador estable de Google (<c>sub</c> del token); trazabilidad sin consultar AspNetUserLogins.</summary>
     public string? GoogleSubject { get; set; }
 
+    /// <summary>Nombre para mostrar (ej. "Juan Pérez") — atribución de ventas y lista del equipo. Opcional: si falta, se muestra el correo.</summary>
+    public string? FullName { get; set; }
+
     /// <summary>URL externa (Google la da al hacer login) — no es nuestro storage.</summary>
     public string? ProfilePictureUrl { get; set; }
 

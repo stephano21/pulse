@@ -35,7 +35,14 @@ public interface IAdminService
     /// Lanza InvalidOperationException si Identity rechaza el alta (correo duplicado, contraseña
     /// débil, etc.) o si `role` no es válido.
     /// </summary>
-    Task<AdminUserDto> CreateTeamUserAsync(Guid tenantId, string email, string password, string role, CancellationToken ct);
+    Task<AdminUserDto> CreateTeamUserAsync(Guid tenantId, string email, string password, string role, string? fullName, CancellationToken ct);
+
+    /// <summary>
+    /// Edita nombre y/o rol de un miembro del propio equipo (null = no tocar ese campo; nombre ""
+    /// lo borra). Null si el usuario no existe o es de otro tenant. Lanza InvalidOperationException
+    /// (→ 400) si el rol es inválido o si el cambio dejaría al tenant sin ningún Dueño activo.
+    /// </summary>
+    Task<AdminUserDto?> UpdateTeamUserAsync(Guid tenantId, Guid userId, string? fullName, string? role, CancellationToken ct);
 
     /// <summary>Promueve/revoca SuperAdmin. Devuelve false si la operación dejaría el sistema sin ningún SuperAdmin.</summary>
     Task<bool> SetSuperAdminAsync(Guid userId, bool enabled, CancellationToken ct);
@@ -68,7 +75,7 @@ public interface IAdminService
     /// </summary>
     Task<bool> ResetPasswordAsync(Guid userId, string newPassword, CancellationToken ct);
 
-    /// <summary>Como SetUserActiveAsync, pero solo si el usuario pertenece a `tenantId` (lo usa /v1/team — el Dueño solo gestiona su propio equipo). Null = no existe o es de otro tenant.</summary>
+    /// <summary>Como SetUserActiveAsync, pero solo si el usuario pertenece a `tenantId` (lo usa /v1/team — el Dueño solo gestiona su propio equipo). Null = no existe o es de otro tenant. Lanza InvalidOperationException si desactivaría al último Dueño activo.</summary>
     Task<bool?> SetTeamUserActiveAsync(Guid tenantId, Guid userId, bool active, CancellationToken ct);
 
     /// <summary>Como ResetPasswordAsync, pero solo si el usuario pertenece a `tenantId`. Null = no existe o es de otro tenant.</summary>

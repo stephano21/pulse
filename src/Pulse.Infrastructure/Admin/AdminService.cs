@@ -157,7 +157,8 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
                 rolesByUserId.TryGetValue(x.User.Id, out var roles) ? roles : Array.Empty<string>(),
                 x.User.LastLoginAt,
                 x.User.CreatedAt,
-                x.User.LockoutEnd == null || x.User.LockoutEnd <= DateTimeOffset.UtcNow))
+                x.User.LockoutEnd == null || x.User.LockoutEnd <= DateTimeOffset.UtcNow,
+                x.User.FullName))
             .ToList();
     }
 
@@ -224,10 +225,11 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
 
     private static readonly HashSet<string> ValidTenantRoles = [Roles.Dueno, Roles.Gerente, Roles.Vendedor];
 
-    public async Task<AdminUserDto> CreateTeamUserAsync(Guid tenantId, string email, string password, string role, CancellationToken ct)
+    public async Task<AdminUserDto> CreateTeamUserAsync(Guid tenantId, string email, string password, string role, string? fullName, CancellationToken ct)
     {
         if (!ValidTenantRoles.Contains(role))
             throw new InvalidOperationException($"Rol inválido: {role}. Debe ser Dueno, Gerente o Vendedor.");
+        var name = NormalizeFullName(fullName);
 
         var now = DateTimeOffset.UtcNow;
         var user = new ApplicationUser
@@ -238,6 +240,7 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
             EmailConfirmed = true,
             TenantId = tenantId,
             AuthProvider = AuthProviders.Local,
+            FullName = name,
             CreatedAt = now
         };
 
@@ -250,7 +253,65 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
             throw new InvalidOperationException(string.Join(" ", roleResult.Errors.Select(e => e.Description)));
 
         var tenantName = await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(ct);
-        return new AdminUserDto(user.Id, user.Email!, user.EmailConfirmed, user.TenantId, tenantName, [role], user.LastLoginAt, user.CreatedAt, true);
+        return new AdminUserDto(user.Id, user.Email!, user.EmailConfirmed, user.TenantId, tenantName, [role], user.LastLoginAt, user.CreatedAt, true, user.FullName);
+    }
+
+    public async Task<AdminUserDto?> UpdateTeamUserAsync(Guid tenantId, Guid userId, string? fullName, string? role, CancellationToken ct)
+    {
+        var user = await userManager.FindByIdAsync(userId.ToString());
+        if (user is null || user.TenantId != tenantId)
+            return null;
+
+        if (fullName is not null)
+        {
+            user.FullName = NormalizeFullName(fullName);
+            var update = await userManager.UpdateAsync(user);
+            if (!update.Succeeded)
+                throw new InvalidOperationException(string.Join(" ", update.Errors.Select(e => e.Description)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(role))
+        {
+            if (!ValidTenantRoles.Contains(role))
+                throw new InvalidOperationException($"Rol inválido: {role}. Debe ser Dueno, Gerente o Vendedor.");
+
+            if (role != Roles.Dueno && await IsLastActiveDuenoAsync(tenantId, user, ct))
+                throw new InvalidOperationException("No se puede cambiar el rol del único Dueño activo del negocio. Asigná primero el rol Dueño a otra persona.");
+
+            await SetTenantRoleAsync(user.Id, role, ct);
+        }
+
+        var roles = await userManager.GetRolesAsync(user);
+        var tenantName = await db.Tenants.Where(t => t.Id == tenantId).Select(t => t.Name).FirstOrDefaultAsync(ct);
+        return new AdminUserDto(user.Id, user.Email!, user.EmailConfirmed, user.TenantId, tenantName, roles.ToArray(), user.LastLoginAt, user.CreatedAt, !await userManager.IsLockedOutAsync(user), user.FullName);
+    }
+
+    /// <summary>True si `user` es Dueño de `tenantId` y no hay ningún otro Dueño activo en ese tenant.</summary>
+    private async Task<bool> IsLastActiveDuenoAsync(Guid tenantId, ApplicationUser user, CancellationToken ct)
+    {
+        if (!await userManager.IsInRoleAsync(user, Roles.Dueno))
+            return false;
+
+        var now = DateTimeOffset.UtcNow;
+        var otherActiveDuenos = await (
+                from u in db.Users
+                join ur in db.UserRoles on u.Id equals ur.UserId
+                join r in db.Roles on ur.RoleId equals r.Id
+                where u.TenantId == tenantId && u.Id != user.Id && r.Name == Roles.Dueno
+                      && (u.LockoutEnd == null || u.LockoutEnd <= now)
+                select u.Id)
+            .CountAsync(ct);
+        return otherActiveDuenos == 0;
+    }
+
+    private static string? NormalizeFullName(string? fullName)
+    {
+        var name = fullName?.Trim();
+        if (string.IsNullOrEmpty(name))
+            return null;
+        if (name.Length > 120)
+            throw new InvalidOperationException("El nombre no puede superar los 120 caracteres.");
+        return name;
     }
 
     public async Task<bool> SetUserActiveAsync(Guid userId, bool active, CancellationToken ct)
@@ -285,7 +346,7 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
         await userManager.UpdateAsync(user);
 
         var roles = await userManager.GetRolesAsync(user);
-        return new AdminUserDto(user.Id, user.Email!, user.EmailConfirmed, user.TenantId, tenant.Name, roles.ToArray(), user.LastLoginAt, user.CreatedAt, await userManager.IsLockedOutAsync(user) == false);
+        return new AdminUserDto(user.Id, user.Email!, user.EmailConfirmed, user.TenantId, tenant.Name, roles.ToArray(), user.LastLoginAt, user.CreatedAt, await userManager.IsLockedOutAsync(user) == false, user.FullName);
     }
 
     public async Task<bool> ResetPasswordAsync(Guid userId, string newPassword, CancellationToken ct)
@@ -307,6 +368,8 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
         var user = await userManager.FindByIdAsync(userId.ToString());
         if (user is null || user.TenantId != tenantId)
             return null;
+        if (!active && await IsLastActiveDuenoAsync(tenantId, user, ct))
+            throw new InvalidOperationException("No se puede desactivar al único Dueño activo del negocio. Asigná primero el rol Dueño a otra persona.");
         return await SetUserActiveAsync(userId, active, ct);
     }
 
@@ -760,7 +823,7 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
 
-        var actorEmail = await db.Users.Where(u => u.Id == actorUserId).Select(u => u.Email).FirstOrDefaultAsync(ct);
+        var actor = await db.Users.Where(u => u.Id == actorUserId).Select(u => new { u.Email, u.FullName }).FirstOrDefaultAsync(ct);
 
         return new VentaDto
         {
@@ -772,7 +835,8 @@ public sealed class AdminService(PulseDbContext db, UserManager<ApplicationUser>
             Estado = reverso.Estado,
             ClienteId = reverso.ClienteId,
             VendedorId = reverso.VendedorId,
-            VendedorEmail = actorEmail,
+            VendedorEmail = actor?.Email,
+            VendedorNombre = actor?.FullName,
             ReversaDeVentaId = reverso.ReversaDeVentaId,
             MotivoReverso = reverso.MotivoReverso,
             CajaSesionId = reverso.CajaSesionId,

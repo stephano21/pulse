@@ -49,6 +49,7 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
             e.Property(u => u.GoogleSubject).HasMaxLength(256);
             e.HasIndex(u => u.GoogleSubject).IsUnique();
             e.Property(u => u.ProfilePictureUrl).HasMaxLength(2048);
+            e.Property(u => u.FullName).HasMaxLength(120);
             e.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.SetNull);
         });
 

@@ -192,6 +192,8 @@ public sealed class VentaDto
     public Guid? VendedorId { get; set; }
     /// <summary>Solo para quien puede ver todo el tenant (Dueño/Gerente/SuperAdmin) — null en la vista de un Vendedor.</summary>
     public string? VendedorEmail { get; set; }
+    /// <summary>Nombre para mostrar del vendedor (mismas reglas de visibilidad que VendedorEmail); null si no tiene nombre cargado.</summary>
+    public string? VendedorNombre { get; set; }
     /// <summary>No nulo = esta venta ES un reverso de la venta con este Id.</summary>
     public Guid? ReversaDeVentaId { get; set; }
     public string? MotivoReverso { get; set; }
