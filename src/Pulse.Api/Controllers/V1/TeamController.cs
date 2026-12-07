@@ -27,6 +27,16 @@ public sealed class TeamController(IAdminService admin, ISyncService sync) : Con
         public string Password { get; set; } = "";
         /// <summary>Dueno, Gerente o Vendedor.</summary>
         public string Role { get; set; } = "";
+        /// <summary>Nombre para mostrar (opcional; si falta se muestra el correo).</summary>
+        public string? FullName { get; set; }
+    }
+
+    public sealed class UpdateTeamUserRequest
+    {
+        /// <summary>Null = no tocar; "" = borrar el nombre.</summary>
+        public string? FullName { get; set; }
+        /// <summary>Null = no tocar; si no, Dueno, Gerente o Vendedor.</summary>
+        public string? Role { get; set; }
     }
 
     public sealed class SetTenantLogoRequest
@@ -66,8 +76,20 @@ public sealed class TeamController(IAdminService admin, ISyncService sync) : Con
         if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrWhiteSpace(body.Password))
             return Problem(title: "Correo y contraseña requeridos", statusCode: StatusCodes.Status400BadRequest);
 
-        var user = await admin.CreateTeamUserAsync(TenantId(), body.Email.Trim(), body.Password, body.Role, ct);
+        var user = await admin.CreateTeamUserAsync(TenantId(), body.Email.Trim(), body.Password, body.Role, body.FullName, ct);
         return CreatedAtAction(nameof(ListUsers), new { version = "1.0" }, user);
+    }
+
+    /// <summary>
+    /// Edita nombre y/o rol de un miembro del propio equipo — exclusivo del Dueño. No deja al
+    /// negocio sin ningún Dueño activo (400 con el motivo).
+    /// </summary>
+    [HttpPut("users/{userId:guid}")]
+    [Authorize(Roles = Roles.Dueno)]
+    public async Task<IActionResult> UpdateUser(Guid userId, [FromBody] UpdateTeamUserRequest body, CancellationToken ct)
+    {
+        var user = await admin.UpdateTeamUserAsync(TenantId(), userId, body.FullName, body.Role, ct);
+        return user is null ? NotFound() : Ok(user);
     }
 
     /// <summary>Activa/desactiva a un miembro del propio equipo — exclusivo del Dueño.</summary>

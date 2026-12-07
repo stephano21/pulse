@@ -3,6 +3,7 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pulse.Application.Abstractions;
+using Pulse.Application.Cajas;
 using Pulse.Application.Sync;
 
 namespace Pulse.Api.Controllers.V1;
@@ -11,7 +12,7 @@ namespace Pulse.Api.Controllers.V1;
 [ApiVersion("1.0")]
 [Route("v{version:apiVersion}/sync")]
 [Authorize]
-public sealed class SyncController(ISyncService sync) : ControllerBase
+public sealed class SyncController(ISyncService sync, ICajaService cajas) : ControllerBase
 {
     [HttpPost("productos")]
     public async Task<ActionResult<SyncBatchResponse>> PushProductos([FromBody] ProductosSyncRequest body, CancellationToken ct)
@@ -74,6 +75,25 @@ public sealed class SyncController(ISyncService sync) : ControllerBase
     {
         var tid = TenantId();
         var result = await sync.PushPagosProveedorAsync(tid, body, ct);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Abre y/o cierra turnos de caja. Orden recomendado del push: caja-sesiones (aperturas) →
+    /// ventas/cobros/pagos/movimientos → caja-sesiones (cierres). Un turno rechazado por regla de
+    /// negocio (caja ya abierta, inactiva) vuelve con status "rejected" y error, sin tirar el lote.
+    /// </summary>
+    [HttpPost("caja-sesiones")]
+    public async Task<ActionResult<SyncBatchResponse>> PushCajaSesiones([FromBody] CajaSesionesSyncRequest body, CancellationToken ct)
+    {
+        var result = await cajas.PushSesionesAsync(TenantId(), UserId(), body, ct);
+        return Ok(result);
+    }
+
+    [HttpPost("movimientos-caja")]
+    public async Task<ActionResult<SyncBatchResponse>> PushMovimientosCaja([FromBody] MovimientosCajaSyncRequest body, CancellationToken ct)
+    {
+        var result = await cajas.PushMovimientosAsync(TenantId(), UserId(), body, ct);
         return Ok(result);
     }
 

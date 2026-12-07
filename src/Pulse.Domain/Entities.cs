@@ -63,6 +63,11 @@ public sealed class ProductLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ProductId { get; set; }
     public Product? Product { get; set; }
@@ -86,6 +91,11 @@ public sealed class ClienteLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ClienteId { get; set; }
     public Cliente? Cliente { get; set; }
@@ -122,6 +132,10 @@ public sealed class Venta
     /// <summary>Motivo opcional del reverso (solo tiene sentido cuando ReversaDeVentaId no es null).</summary>
     public string? MotivoReverso { get; set; }
 
+    /// <summary>Turno de caja en el que se registró (null = venta anterior a cajas, o sin caja abierta).</summary>
+    public Guid? CajaSesionId { get; set; }
+    public CajaSesion? CajaSesion { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
     public ICollection<VentaLinea> Lineas { get; set; } = new List<VentaLinea>();
 }
@@ -146,6 +160,11 @@ public sealed class VentaLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid VentaId { get; set; }
     public Venta? Venta { get; set; }
@@ -160,7 +179,16 @@ public sealed class Cobro
     public Guid ClienteId { get; set; }
     public Cliente? Cliente { get; set; }
     public decimal Monto { get; set; }
+
+    /// <summary>Cómo pagó el cliente su deuda: solo el efectivo entra al cajón y cuenta en el arqueo.</summary>
+    public MetodoPago MetodoPago { get; set; } = MetodoPago.Efectivo;
+
     public DateTimeOffset Fecha { get; set; }
+
+    /// <summary>Turno de caja en el que se recibió (null = cobro anterior a cajas, o sin caja abierta).</summary>
+    public Guid? CajaSesionId { get; set; }
+    public CajaSesion? CajaSesion { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -168,6 +196,11 @@ public sealed class CobroLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid CobroId { get; set; }
     public Cobro? Cobro { get; set; }
@@ -198,6 +231,11 @@ public sealed class ProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid ProveedorId { get; set; }
     public Proveedor? Proveedor { get; set; }
@@ -222,6 +260,11 @@ public sealed class CompraProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid CompraId { get; set; }
     public CompraProveedor? Compra { get; set; }
@@ -245,6 +288,11 @@ public sealed class PagoProveedor
     public DateTimeOffset Fecha { get; set; }
     public string? Nota { get; set; }
     public Guid? ComprobanteFileId { get; set; }
+
+    /// <summary>Turno de caja del que salió la plata (solo importa si fue en efectivo).</summary>
+    public Guid? CajaSesionId { get; set; }
+    public CajaSesion? CajaSesion { get; set; }
+
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -252,9 +300,123 @@ public sealed class PagoProveedorLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid PagoId { get; set; }
     public PagoProveedor? Pago { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// Caja registradora configurada por el negocio (ej. "Caja principal", "Caja 2"). Cada negocio
+/// define cuántas tiene y con cuánto efectivo suele abrir cada una (<see cref="MontoAperturaSugerido"/>);
+/// el monto real de cada apertura queda en <see cref="CajaSesion.MontoApertura"/>.
+/// </summary>
+public sealed class Caja
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Tenant? Tenant { get; set; }
+    public string Nombre { get; set; } = "";
+
+    /// <summary>Fondo de cambio con el que abre normalmente (ej. 100). La app lo propone al abrir, se puede cambiar.</summary>
+    public decimal MontoAperturaSugerido { get; set; }
+
+    /// <summary>Inactiva = no se puede abrir un turno nuevo en ella (los turnos viejos se conservan).</summary>
+    public bool Activa { get; set; } = true;
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+    public DateTimeOffset? DeletedAt { get; set; }
+}
+
+/// <summary>
+/// Un turno de caja: desde que se abre con un fondo (<see cref="MontoApertura"/>) hasta que se
+/// cierra contando el efectivo (<see cref="MontoContado"/>). Las ventas, cobros, pagos y
+/// movimientos apuntan a su turno con CajaSesionId; el arqueo se calcula sumándolos.
+/// Solo puede haber un turno abierto por caja a la vez.
+/// </summary>
+public sealed class CajaSesion
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Tenant? Tenant { get; set; }
+    public Guid CajaId { get; set; }
+    public Caja? Caja { get; set; }
+
+    public Guid AbiertaPorUserId { get; set; }
+    public DateTimeOffset AbiertaAt { get; set; }
+    public decimal MontoApertura { get; set; }
+
+    public Guid? CerradaPorUserId { get; set; }
+    public DateTimeOffset? CerradaAt { get; set; }
+
+    /// <summary>Efectivo contado físicamente al cerrar.</summary>
+    public decimal? MontoContado { get; set; }
+
+    /// <summary>Foto del efectivo esperado al momento del cierre (el arqueo en vivo puede diferir si llegan datos tarde por el sync).</summary>
+    public decimal? MontoEsperado { get; set; }
+
+    /// <summary>MontoContado − MontoEsperado: positivo = sobrante, negativo = faltante.</summary>
+    public decimal? Diferencia { get; set; }
+
+    public string? NotaCierre { get; set; }
+
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset UpdatedAt { get; set; }
+}
+
+public sealed class CajaSesionLocalMapping
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
+    public long LocalId { get; set; }
+    public Guid CajaSesionId { get; set; }
+    public CajaSesion? CajaSesion { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+/// <summary>
+/// Entrada o salida manual de efectivo que no es venta, cobro ni pago a proveedor: un retiro
+/// para depositar, un gasto menor (agua, taxi), o un ingreso extra (sencillo que trajo el dueño).
+/// Monto siempre positivo; el <see cref="Tipo"/> define si suma o resta.
+/// </summary>
+public sealed class MovimientoCaja
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    public Tenant? Tenant { get; set; }
+    public Guid CajaSesionId { get; set; }
+    public CajaSesion? CajaSesion { get; set; }
+    public TipoMovimientoCaja Tipo { get; set; }
+    public decimal Monto { get; set; }
+    public string Concepto { get; set; } = "";
+    public DateTimeOffset Fecha { get; set; }
+    public Guid? UsuarioId { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+}
+
+public sealed class MovimientoCajaLocalMapping
+{
+    public Guid Id { get; set; }
+    public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
+    public long LocalId { get; set; }
+    public Guid MovimientoId { get; set; }
+    public MovimientoCaja? Movimiento { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 
@@ -298,6 +460,11 @@ public sealed class UnidadMedidaLocalMapping
 {
     public Guid Id { get; set; }
     public Guid TenantId { get; set; }
+    /// <summary>
+    /// Teléfono que creó el registro (header X-Device-Id). Los local_id son autoincrementales POR
+    /// teléfono, así que solo identifican algo junto con el dispositivo. "" = app vieja sin el header.
+    /// </summary>
+    public string DeviceId { get; set; } = "";
     public long LocalId { get; set; }
     public Guid UnidadId { get; set; }
     public UnidadMedida? Unidad { get; set; }

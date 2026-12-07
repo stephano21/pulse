@@ -11,4 +11,5 @@ public sealed record AdminUserDto(
     IReadOnlyList<string> Roles,
     DateTimeOffset? LastLoginAt,
     DateTimeOffset CreatedAt,
-    bool Active);
+    bool Active,
+    string? FullName);

@@ -45,6 +45,7 @@ public sealed class ProfileController(
         {
             id = user.Id,
             email = user.Email,
+            full_name = user.FullName,
             profile_picture_url = avatarUrl,
             tenant_id = tenant?.Id,
             tenant_name = tenant?.Name,

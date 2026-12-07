@@ -31,6 +31,11 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
     public DbSet<UnidadMedida> Unidades => Set<UnidadMedida>();
     public DbSet<UnidadMedidaLocalMapping> UnidadMedidaLocalMappings => Set<UnidadMedidaLocalMapping>();
     public DbSet<StoredFile> Files => Set<StoredFile>();
+    public DbSet<Caja> Cajas => Set<Caja>();
+    public DbSet<CajaSesion> CajaSesiones => Set<CajaSesion>();
+    public DbSet<CajaSesionLocalMapping> CajaSesionLocalMappings => Set<CajaSesionLocalMapping>();
+    public DbSet<MovimientoCaja> MovimientosCaja => Set<MovimientoCaja>();
+    public DbSet<MovimientoCajaLocalMapping> MovimientoCajaLocalMappings => Set<MovimientoCajaLocalMapping>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -44,6 +49,7 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
             e.Property(u => u.GoogleSubject).HasMaxLength(256);
             e.HasIndex(u => u.GoogleSubject).IsUnique();
             e.Property(u => u.ProfilePictureUrl).HasMaxLength(2048);
+            e.Property(u => u.FullName).HasMaxLength(120);
             e.HasOne<Tenant>().WithMany().HasForeignKey(u => u.TenantId).OnDelete(DeleteBehavior.SetNull);
         });
 
@@ -87,7 +93,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("product_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Product).WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -106,7 +113,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("cliente_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -120,6 +128,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
             e.HasIndex(x => new { x.TenantId, x.Fecha });
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(x => x.CajaSesion).WithMany().HasForeignKey(x => x.CajaSesionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CajaSesionId);
         });
 
         modelBuilder.Entity<VentaLinea>(e =>
@@ -138,7 +148,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("venta_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Venta).WithMany().HasForeignKey(x => x.VentaId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -147,15 +158,19 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
             e.ToTable("cobros", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
             e.Property(x => x.Monto).HasPrecision(18, 4);
+            e.Property(x => x.MetodoPago).HasConversion<string>().HasMaxLength(32);
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Cliente).WithMany().HasForeignKey(x => x.ClienteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.CajaSesion).WithMany().HasForeignKey(x => x.CajaSesionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CajaSesionId);
         });
 
         modelBuilder.Entity<CobroLocalMapping>(e =>
         {
             e.ToTable("cobro_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Cobro).WithMany().HasForeignKey(x => x.CobroId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -175,7 +190,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("proveedor_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Proveedor).WithMany().HasForeignKey(x => x.ProveedorId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -194,7 +210,8 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("compra_proveedor_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Compra).WithMany().HasForeignKey(x => x.CompraId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -209,13 +226,16 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
             e.HasIndex(x => new { x.TenantId, x.Fecha });
             e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.Proveedor).WithMany().HasForeignKey(x => x.ProveedorId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.CajaSesion).WithMany().HasForeignKey(x => x.CajaSesionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(x => x.CajaSesionId);
         });
 
         modelBuilder.Entity<PagoProveedorLocalMapping>(e =>
         {
             e.ToTable("pago_proveedor_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Pago).WithMany().HasForeignKey(x => x.PagoId).OnDelete(DeleteBehavior.Cascade);
         });
 
@@ -262,8 +282,67 @@ public sealed class PulseDbContext(DbContextOptions<PulseDbContext> options)
         {
             e.ToTable("unidad_medida_local_mappings", DatabaseSchemas.Pulse);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.TenantId, x.LocalId }).IsUnique();
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
             e.HasOne(x => x.Unidad).WithMany().HasForeignKey(x => x.UnidadId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<Caja>(e =>
+        {
+            e.ToTable("cajas", DatabaseSchemas.Pulse);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Nombre).HasMaxLength(128);
+            e.Property(x => x.MontoAperturaSugerido).HasPrecision(18, 4);
+            e.HasIndex(x => new { x.TenantId, x.UpdatedAt });
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CajaSesion>(e =>
+        {
+            e.ToTable("caja_sesiones", DatabaseSchemas.Pulse);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.MontoApertura).HasPrecision(18, 4);
+            e.Property(x => x.MontoContado).HasPrecision(18, 4);
+            e.Property(x => x.MontoEsperado).HasPrecision(18, 4);
+            e.Property(x => x.Diferencia).HasPrecision(18, 4);
+            e.Property(x => x.NotaCierre).HasMaxLength(1000);
+            e.HasIndex(x => new { x.TenantId, x.UpdatedAt });
+            // Un solo turno abierto por caja: garantizado por la base, no solo por el código.
+            e.HasIndex(x => x.CajaId).IsUnique().HasFilter("\"CerradaAt\" IS NULL").HasDatabaseName("IX_caja_sesiones_CajaId_abierta");
+            e.HasIndex(x => new { x.CajaId, x.AbiertaAt });
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Caja).WithMany().HasForeignKey(x => x.CajaId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CajaSesionLocalMapping>(e =>
+        {
+            e.ToTable("caja_sesion_local_mappings", DatabaseSchemas.Pulse);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
+            e.HasOne(x => x.CajaSesion).WithMany().HasForeignKey(x => x.CajaSesionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<MovimientoCaja>(e =>
+        {
+            e.ToTable("movimientos_caja", DatabaseSchemas.Pulse);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Monto).HasPrecision(18, 4);
+            e.Property(x => x.Tipo).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Concepto).HasMaxLength(512);
+            e.HasIndex(x => new { x.TenantId, x.CreatedAt });
+            e.HasIndex(x => x.CajaSesionId);
+            e.HasOne(x => x.Tenant).WithMany().HasForeignKey(x => x.TenantId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.CajaSesion).WithMany().HasForeignKey(x => x.CajaSesionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<MovimientoCajaLocalMapping>(e =>
+        {
+            e.ToTable("movimiento_caja_local_mappings", DatabaseSchemas.Pulse);
+            e.HasKey(x => x.Id);
+            e.Property(x => x.DeviceId).HasMaxLength(64).HasDefaultValue("");
+            e.HasIndex(x => new { x.TenantId, x.DeviceId, x.LocalId }).IsUnique();
+            e.HasOne(x => x.Movimiento).WithMany().HasForeignKey(x => x.MovimientoId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
