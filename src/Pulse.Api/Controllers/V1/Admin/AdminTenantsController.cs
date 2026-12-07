@@ -23,6 +23,16 @@ public sealed class AdminTenantsController(IAdminService admin) : ControllerBase
         public string? NotificationEmail { get; set; }
     }
 
+    public sealed class CreateTenantUserRequest
+    {
+        public string Email { get; set; } = "";
+        public string Password { get; set; } = "";
+        /// <summary>Dueno, Gerente o Vendedor.</summary>
+        public string Role { get; set; } = "";
+        /// <summary>Nombre para mostrar (opcional; si falta se muestra el correo).</summary>
+        public string? FullName { get; set; }
+    }
+
     public sealed class SetTenantLogoRequest
     {
         /// <summary>Id devuelto por POST /v1/files — subí el archivo primero, después asociálo acá.</summary>
@@ -51,6 +61,24 @@ public sealed class AdminTenantsController(IAdminService admin) : ControllerBase
 
         var tenant = await admin.CreateTenantAsync(body.Name, ct);
         return CreatedAtAction(nameof(Get), new { tenantId = tenant.Id, version = "1.0" }, tenant);
+    }
+
+    /// <summary>
+    /// Alta de un usuario (Dueño, Gerente o Vendedor) en cualquier negocio, con el correo ya
+    /// confirmado — p. ej. para crear el negocio de un cliente y su Dueño sin que se registre.
+    /// 404 si el negocio no existe; 400 si el correo ya existe, la contraseña es débil o el rol no es válido.
+    /// </summary>
+    [HttpPost("{tenantId:guid}/users")]
+    public async Task<IActionResult> CreateUser(Guid tenantId, [FromBody] CreateTenantUserRequest body, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(body.Email) || string.IsNullOrWhiteSpace(body.Password))
+            return Problem(title: "Correo y contraseña requeridos", statusCode: StatusCodes.Status400BadRequest);
+
+        if (await admin.GetTenantAsync(tenantId, ct) is null)
+            return NotFound();
+
+        var user = await admin.CreateTeamUserAsync(tenantId, body.Email.Trim(), body.Password, body.Role, body.FullName, ct);
+        return Created($"/v1/admin/users?tenant_id={tenantId}", user);
     }
 
     [HttpPut("{tenantId:guid}")]

@@ -31,7 +31,8 @@ public interface IAdminService
     /// <summary>
     /// Crea un usuario dentro de un tenant existente, con el correo ya confirmado (lo da de alta
     /// alguien que ya pertenece al tenant, así que no hace falta el flujo de confirmación por
-    /// correo). Usado por POST /v1/team/users. `role` debe ser uno de Roles.Dueno/Gerente/Vendedor.
+    /// correo). Usado por POST /v1/team/users (Dueño, su propio tenant) y POST
+    /// /v1/admin/tenants/{id}/users (SuperAdmin, cualquier tenant; verifica antes que exista). `role` debe ser uno de Roles.Dueno/Gerente/Vendedor.
     /// Lanza InvalidOperationException si Identity rechaza el alta (correo duplicado, contraseña
     /// débil, etc.) o si `role` no es válido.
     /// </summary>
